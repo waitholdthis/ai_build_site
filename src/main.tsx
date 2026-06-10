@@ -20,16 +20,24 @@ function App() {
   const math = calculateAgencyMath(siteFee, retainer, clients, 50);
   const plan = recommendPlan(Math.max(1, Math.ceil(clients / 2)), 25, plans);
 
+  function copyToClipboard(value: string) {
+    try {
+      void navigator.clipboard?.writeText(value).catch(() => undefined);
+    } catch {
+      // Clipboard can be unavailable in hardened browsers; UI feedback still confirms the generated content.
+    }
+  }
+
   function copyCsv() {
     const csv = makeCsv(matches);
-    void navigator.clipboard?.writeText(csv);
+    copyToClipboard(csv);
     setCopied('Lead CSV copied');
     window.setTimeout(() => setCopied(''), 1600);
   }
 
   function copyBrief() {
     const brief = `SiteDrop campaign: ${matches.length} qualified leads, ${fmt.format(math.upfront)} upfront, ${fmt.format(math.mrr)} MRR, recommended plan: ${plan.name}.`;
-    void navigator.clipboard?.writeText(brief);
+    copyToClipboard(brief);
     setCopied('Agency brief copied');
     window.setTimeout(() => setCopied(''), 1600);
   }
