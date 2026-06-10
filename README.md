@@ -1,6 +1,6 @@
-# SiteDrop AI — cinematic rebuild
+# SiteDrop AI — cinematic full-stack rebuild
 
-A production-ready front-end rebuild of the public SiteDrop AI landing page, built as a sharper agency operating-system demo.
+A production-ready full-stack rebuild of the public SiteDrop AI landing page, built as a sharper agency operating-system demo with a real Express API behind the React/Vite interface.
 
 ## What was scraped from https://sitedrop.ai/
 
@@ -19,18 +19,66 @@ Publicly visible positioning, navigation, section structure, feature labels, dem
 
 - Cinematic responsive interface with glass navigation, animated capability marquee, luminous hero, and interactive product panels.
 - Functional feature tabs instead of static marketing blocks.
-- Working lead finder demo with category/location filters, “no website only” switch, revenue-fit data, and CSV copy/export.
+- Lead finder connected to `/api/leads`, with local deterministic lead inventory and a clean upgrade path for Google Places.
+- CSV export connected to `/api/export/leads`.
+- Backend site generation connected to `/api/sites/generate`.
+- Backend invoice creation connected to `/api/invoices`.
+- Agency brief generation connected to `/api/brief`.
+- Pricing CTAs connected to `/api/checkout`, with Stripe-ready setup fallback until real Stripe env vars are configured.
 - Revenue calculator for site fees, retainers, clients, annual net, MRR, and break-even economics.
-- Plan recommendation engine backed by tests.
+- Plan recommendation engine and backend service coverage backed by tests.
 - FAQ uses native accessible disclosure elements.
-- No backend or secrets required; deploys as static Vite app.
+
+## Backend services
+
+The Express backend lives in `server/` and exposes:
+
+- `GET /api/health`
+- `GET /api/leads?category=...&city=...&onlyNoWebsite=true`
+- `POST /api/export/leads`
+- `POST /api/sites/generate`
+- `POST /api/invoices`
+- `POST /api/brief`
+- `POST /api/checkout`
+
+Optional production environment variables:
+
+```bash
+PORT=8787
+CORS_ORIGIN=https://your-domain.com
+GOOGLE_PLACES_API_KEY=...
+STRIPE_SECRET_KEY=...
+STRIPE_STARTER_PRICE_ID=...
+STRIPE_PRO_PRICE_ID=...
+STRIPE_BUSINESS_PRICE_ID=...
+```
+
+Without those keys, the backend still runs in setup/local mode with deterministic demo data and mailto checkout/invoice fallbacks.
 
 ## Run locally
+
+Frontend dev server only:
 
 ```bash
 npm install
 npm run dev
 ```
+
+Full-stack API/static server after building:
+
+```bash
+npm install
+npm run build
+npm start
+```
+
+Development API server:
+
+```bash
+npm run dev:api
+```
+
+Vite proxies `/api` to `http://127.0.0.1:8787` in development.
 
 ## Verify
 
@@ -39,11 +87,19 @@ npm test
 npm run build
 ```
 
+API smoke example:
+
+```bash
+curl http://127.0.0.1:8787/api/health
+curl 'http://127.0.0.1:8787/api/leads?category=Dentists&city=Austin&onlyNoWebsite=true'
+```
+
 ## Stack
 
 - Vite
 - React
 - TypeScript
+- Express
 - Vitest
 - Lucide icons
 - CSS-only cinematic design system

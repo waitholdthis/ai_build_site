@@ -8,7 +8,7 @@ export type Plan = {
 };
 
 export type Lead = {
-  id: number;
+  id: number | string;
   name: string;
   category: string;
   city: string;
@@ -16,6 +16,8 @@ export type Lead = {
   phone: string;
   hasWebsite: boolean;
   revenueFit: number;
+  address?: string;
+  email?: string;
 };
 
 export const scrapedSource = {

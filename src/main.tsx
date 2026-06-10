@@ -1,7 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ArrowRight, Bot, Check, Copy, Download, Globe2, Play, Rocket, Search, Send, Sparkles, WalletCards } from 'lucide-react';
 import { features, leads, plans, scrapedSource, testimonials } from './data';
+import type { Lead } from './data';
+import { createAgencyBrief, createCheckout, createInvoice, exportLeadCsv, fetchLeads, generateClientSite, healthCheck } from './api';
 import { calculateAgencyMath, filterLeads, makeCsv, recommendPlan } from './engine';
 import './styles.css';
 
@@ -16,9 +18,30 @@ function App() {
   const [retainer, setRetainer] = useState(149);
   const [clients, setClients] = useState(8);
   const [copied, setCopied] = useState('');
-  const matches = useMemo(() => filterLeads(leads, category, city, onlyNoWebsite), [category, city, onlyNoWebsite]);
+  const [liveLeads, setLiveLeads] = useState<Lead[]>(leads);
+  const [backendStatus, setBackendStatus] = useState('Connecting backend…');
+  const [generatedSite, setGeneratedSite] = useState('No live site generated yet');
+  const [invoiceStatus, setInvoiceStatus] = useState('Invoice service ready');
+  const [checkoutStatus, setCheckoutStatus] = useState('');
+  const matches = useMemo(() => filterLeads(liveLeads, category, city, onlyNoWebsite), [liveLeads, category, city, onlyNoWebsite]);
   const math = calculateAgencyMath(siteFee, retainer, clients, 50);
   const plan = recommendPlan(Math.max(1, Math.ceil(clients / 2)), 25, plans);
+
+  useEffect(() => {
+    let cancelled = false;
+    healthCheck()
+      .then((health) => !cancelled && setBackendStatus(`${health.service} online · Stripe ${health.liveStripe ? 'live' : 'setup needed'} · Places ${health.livePlaces ? 'live' : 'local data'}`))
+      .catch(() => !cancelled && setBackendStatus('Backend offline · using local demo data'));
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchLeads(category, city, onlyNoWebsite)
+      .then(({ leads }) => !cancelled && setLiveLeads(leads))
+      .catch(() => !cancelled && setLiveLeads(leads));
+    return () => { cancelled = true; };
+  }, [category, city, onlyNoWebsite]);
 
   function copyToClipboard(value: string) {
     try {
@@ -28,18 +51,62 @@ function App() {
     }
   }
 
-  function copyCsv() {
-    const csv = makeCsv(matches);
+  async function copyCsv() {
+    let csv = makeCsv(matches);
+    try {
+      csv = await exportLeadCsv(matches);
+    } catch {
+      // Local deterministic CSV remains available if API is offline.
+    }
     copyToClipboard(csv);
     setCopied('Lead CSV copied');
     window.setTimeout(() => setCopied(''), 1600);
   }
 
-  function copyBrief() {
-    const brief = `SiteDrop campaign: ${matches.length} qualified leads, ${fmt.format(math.upfront)} upfront, ${fmt.format(math.mrr)} MRR, recommended plan: ${plan.name}.`;
+  async function copyBrief() {
+    let brief = `SiteDrop campaign: ${matches.length} qualified leads, ${fmt.format(math.upfront)} upfront, ${fmt.format(math.mrr)} MRR, recommended plan: ${plan.name}.`;
+    try {
+      brief = (await createAgencyBrief({ leads: matches, siteFee, retainer, clients, plan: plan.name })).brief;
+    } catch {
+      // Keep front-end brief generation as a fallback.
+    }
     copyToClipboard(brief);
     setCopied('Agency brief copied');
     window.setTimeout(() => setCopied(''), 1600);
+  }
+
+  async function buildClientSite() {
+    const primaryLead = matches[0];
+    const businessName = primaryLead?.name || 'New Local Client';
+    setGeneratedSite('Generating backend site preview…');
+    try {
+      const { site } = await generateClientSite({ businessName, industry: category, city, tone: 'cinematic, high-converting, local SEO-ready' });
+      setGeneratedSite(`${site.status}: ${site.deployUrl} · ${site.brief}`);
+    } catch {
+      setGeneratedSite('Site generation API unavailable — local preview remains active.');
+    }
+  }
+
+  async function issueInvoice() {
+    const primaryLead = matches[0];
+    setInvoiceStatus('Creating invoice…');
+    try {
+      const { invoice } = await createInvoice({ client: primaryLead?.name || 'New Client', email: primaryLead?.email || '', siteFee, retainer, clients });
+      setInvoiceStatus(`${invoice.id} ready · ${fmt.format(invoice.amountDue)} upfront · ${fmt.format(invoice.recurring)}/mo · ${invoice.status}`);
+    } catch {
+      setInvoiceStatus('Invoice API unavailable — calculator remains active.');
+    }
+  }
+
+  async function startCheckout(planName: string) {
+    setCheckoutStatus(`Starting ${planName} checkout…`);
+    try {
+      const checkout = await createCheckout(planName);
+      setCheckoutStatus(checkout.message || `${planName} checkout ready via ${checkout.provider}`);
+      if (checkout.checkoutUrl.startsWith('http')) window.location.href = checkout.checkoutUrl;
+    } catch {
+      setCheckoutStatus('Checkout API unavailable.');
+    }
   }
 
   return (
@@ -60,6 +127,7 @@ function App() {
             <p className="eyebrow"><Sparkles size={16}/> Turn AI into income</p>
             <h1>Build websites. Find clients. Get paid.</h1>
             <p className="lede">A sharper, fully-functional SiteDrop AI experience: generate local-business sites, find businesses without websites, package retainers, and invoice clients from one cinematic agency cockpit.</p>
+            <p className="backend-pill">{backendStatus}</p>
             <div className="hero-actions">
               <a className="button primary" href="#leads">Start making money <ArrowRight size={18}/></a>
               <a className="button ghost" href="#builder"><Play size={18}/> Watch the 90s demo</a>
@@ -86,7 +154,7 @@ function App() {
             <h2>Build and launch in minutes — then keep improving with plain English.</h2>
             <p>Type what you want, watch it come alive, then change anything: colors, photos, words, page structure, invoice terms, and client approval status.</p>
           </div>
-          <div className="steps">{scrapedSource.workflow.map(([num, title, body]) => <article key={num}><span>{num}</span><h3>{title}</h3><p>{body}</p></article>)}</div>
+          <div className="steps">{scrapedSource.workflow.map(([num, title, body]) => <article key={num}><span>{num}</span><h3>{title}</h3><p>{body}</p></article>)}<article className="service-card"><span>API</span><h3>Backend site generation</h3><p>{generatedSite}</p><button onClick={buildClientSite}>Generate client site</button></article></div>
         </section>
 
         <section className="section feature-lab">
@@ -131,6 +199,8 @@ function App() {
             <label>Clients this year <input type="range" min="1" max="30" value={clients} onChange={(e) => setClients(Number(e.target.value))}/><strong>{clients}</strong></label>
             <div className="totals"><span><b>{fmt.format(math.upfront)}</b> upfront</span><span><b>{fmt.format(math.mrr)}</b> MRR</span><span><b>{fmt.format(math.annual)}</b> year-one net</span></div>
             <button onClick={copyBrief}><Copy size={16}/> Copy agency brief</button>
+            <button onClick={issueInvoice}><Send size={16}/> Create backend invoice</button>
+            <p className="service-note">{invoiceStatus}</p>
           </div>
           <div>
             <p className="eyebrow"><WalletCards size={16}/> Invoicing</p>
@@ -141,7 +211,7 @@ function App() {
 
         <section className="section testimonials"><p className="eyebrow">Field notes</p><h2>Real customers, real results.</h2><div>{testimonials.map(([name, role, quote]) => <figure key={name}><blockquote>“{quote}”</blockquote><figcaption><b>{name}</b><span>{role}</span></figcaption></figure>)}</div></section>
 
-        <section id="pricing" className="section pricing"><p className="eyebrow">Pricing</p><h2>Choose your plan.</h2><div className="plan-grid">{plans.map((p) => <article className={p.popular ? 'popular' : ''} key={p.name}>{p.popular && <span className="badge">Most popular</span>}<h3>{p.name}</h3><p><b>${p.price}</b>/mo</p><ul><li>{p.credits} AI credits / month</li><li>Lead generation ({p.searches} searches/mo)</li><li>50 results per search</li><li>Invoicing full access</li><li>{p.support} support</li></ul><a href="mailto:hello@sitedrop.ai?subject=Start%20SiteDrop%20AI" className="button primary">Get started</a></article>)}</div></section>
+        <section id="pricing" className="section pricing"><p className="eyebrow">Pricing</p><h2>Choose your plan.</h2><div className="plan-grid">{plans.map((p) => <article className={p.popular ? 'popular' : ''} key={p.name}>{p.popular && <span className="badge">Most popular</span>}<h3>{p.name}</h3><p><b>${p.price}</b>/mo</p><ul><li>{p.credits} AI credits / month</li><li>Lead generation ({p.searches} searches/mo)</li><li>50 results per search</li><li>Invoicing full access</li><li>{p.support} support</li></ul><button className="button primary" onClick={() => void startCheckout(p.name)}>Get started</button></article>)}</div>{checkoutStatus && <p className="service-note checkout-note">{checkoutStatus}</p>}</section>
 
         <section id="faq" className="section faq"><p className="eyebrow">FAQ</p><h2>Questions, answered.</h2>{scrapedSource.faqs.map(([q, a]) => <details key={q} open={q.startsWith('What')}><summary>{q}</summary><p>{a}</p></details>)}</section>
 
