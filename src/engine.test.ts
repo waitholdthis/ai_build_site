@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { leads, plans } from './data';
 import { calculateAgencyMath, filterLeads, makeCsv, recommendPlan } from './engine';
 
-describe('SiteDrop agency engine', () => {
+describe('ClientForge agency engine', () => {
   it('prioritizes no-website local leads', () => {
     const matches = filterLeads(leads, 'yoga', 'Austin', true);
     expect(matches.map((lead) => lead.name)).toEqual(['Lotus & Linen', 'Mat & Mantra', 'Stillwater']);

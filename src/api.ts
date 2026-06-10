@@ -17,7 +17,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 }
 
 export async function healthCheck() {
-  return request<{ ok: boolean; service: string; liveStripe: boolean; livePlaces: boolean }>('/api/health');
+  return request<{ ok: boolean; service: string; brandName: string; liveStripe: boolean; livePlaces: boolean; liveLlm: boolean; llmModel: string }>('/api/health');
 }
 
 export async function fetchLeads(category: string, city: string, onlyNoWebsite: boolean) {
@@ -30,7 +30,7 @@ export async function exportLeadCsv(leads: Lead[]) {
 }
 
 export async function generateClientSite(body: SiteRequest) {
-  return request<{ site: { id: string; status: string; previewUrl: string; deployUrl: string; brief: string; html: string } }>('/api/sites/generate', { method: 'POST', body: JSON.stringify(body) });
+  return request<{ site: { id: string; status: string; previewUrl: string; deployUrl: string; brief: string; html: string; llmMode: string; llmModel: string } }>('/api/sites/generate', { method: 'POST', body: JSON.stringify(body) });
 }
 
 export async function createInvoice(body: InvoiceRequest) {

@@ -3,7 +3,7 @@ import express from 'express';
 import cors from 'cors';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createCheckoutSession, createInvoice, generateSite, makeAgencyBrief, makeCsv, searchLeads } from './services.mjs';
+import { createCheckoutSession, createInvoice, generateSite, getGeneratedSite, integrationStatus, makeAgencyBrief, makeCsv, searchLeads } from './services.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
@@ -14,20 +14,39 @@ app.use(cors({ origin: process.env.CORS_ORIGIN?.split(',') || true }));
 app.use(express.json({ limit: '1mb' }));
 
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, service: 'sitedrop-backend', liveStripe: Boolean(process.env.STRIPE_SECRET_KEY), livePlaces: Boolean(process.env.GOOGLE_PLACES_API_KEY) });
+  res.json(integrationStatus());
 });
 
-app.get('/api/leads', (req, res) => {
-  res.json({ leads: searchLeads({ category: req.query.category, city: req.query.city, onlyNoWebsite: req.query.onlyNoWebsite !== 'false' }) });
+app.get('/api/leads', async (req, res, next) => {
+  try {
+    const leads = await searchLeads({ category: req.query.category, city: req.query.city, onlyNoWebsite: req.query.onlyNoWebsite !== 'false', limit: req.query.limit });
+    res.json({ leads });
+  } catch (error) {
+    next(error);
+  }
 });
 
-app.post('/api/export/leads', (req, res) => {
-  const rows = Array.isArray(req.body?.leads) ? req.body.leads : searchLeads(req.body || {});
-  res.type('text/csv').send(makeCsv(rows));
+app.post('/api/export/leads', async (req, res, next) => {
+  try {
+    const rows = Array.isArray(req.body?.leads) ? req.body.leads : await searchLeads(req.body || {});
+    res.type('text/csv').send(makeCsv(rows));
+  } catch (error) {
+    next(error);
+  }
 });
 
-app.post('/api/sites/generate', (req, res) => {
-  res.status(201).json({ site: generateSite(req.body || {}) });
+app.post('/api/sites/generate', async (req, res, next) => {
+  try {
+    res.status(201).json({ site: await generateSite(req.body || {}) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.get('/previews/:token', (req, res) => {
+  const site = getGeneratedSite(req.params.token);
+  if (!site) return res.status(404).type('html').send('<!doctype html><title>Preview expired</title><h1>Preview expired</h1><p>Generate a new ClientForge AI site preview.</p>');
+  res.type('html').send(site.html);
 });
 
 app.post('/api/invoices', (req, res) => {
@@ -57,7 +76,7 @@ app.use((error, _req, res, _next) => {
 });
 
 if (process.env.NODE_ENV !== 'test') {
-  app.listen(port, '0.0.0.0', () => console.log(`SiteDrop backend running on http://0.0.0.0:${port}`));
+  app.listen(port, '0.0.0.0', () => console.log(`ClientForge backend running on http://0.0.0.0:${port}`));
 }
 
 export default app;

@@ -21,6 +21,7 @@ function App() {
   const [liveLeads, setLiveLeads] = useState<Lead[]>(leads);
   const [backendStatus, setBackendStatus] = useState('Connecting backend…');
   const [generatedSite, setGeneratedSite] = useState('No live site generated yet');
+  const [previewUrl, setPreviewUrl] = useState('');
   const [invoiceStatus, setInvoiceStatus] = useState('Invoice service ready');
   const [checkoutStatus, setCheckoutStatus] = useState('');
   const matches = useMemo(() => filterLeads(liveLeads, category, city, onlyNoWebsite), [liveLeads, category, city, onlyNoWebsite]);
@@ -30,7 +31,7 @@ function App() {
   useEffect(() => {
     let cancelled = false;
     healthCheck()
-      .then((health) => !cancelled && setBackendStatus(`${health.service} online · Stripe ${health.liveStripe ? 'live' : 'setup needed'} · Places ${health.livePlaces ? 'live' : 'local data'}`))
+      .then((health) => !cancelled && setBackendStatus(`${health.brandName || health.service} backend online · LLM ${health.llmModel || 'ready'} · Stripe ${health.liveStripe ? 'live' : 'setup needed'} · Leads ${health.livePlaces ? 'live Places' : 'local demo'}`))
       .catch(() => !cancelled && setBackendStatus('Backend offline · using local demo data'));
     return () => { cancelled = true; };
   }, []);
@@ -64,7 +65,7 @@ function App() {
   }
 
   async function copyBrief() {
-    let brief = `SiteDrop campaign: ${matches.length} qualified leads, ${fmt.format(math.upfront)} upfront, ${fmt.format(math.mrr)} MRR, recommended plan: ${plan.name}.`;
+    let brief = `ClientForge AI campaign: ${matches.length} qualified leads, ${fmt.format(math.upfront)} upfront, ${fmt.format(math.mrr)} MRR, recommended plan: ${plan.name}.`;
     try {
       brief = (await createAgencyBrief({ leads: matches, siteFee, retainer, clients, plan: plan.name })).brief;
     } catch {
@@ -81,8 +82,10 @@ function App() {
     setGeneratedSite('Generating backend site preview…');
     try {
       const { site } = await generateClientSite({ businessName, industry: category, city, tone: 'cinematic, high-converting, local SEO-ready' });
+      setPreviewUrl(site.previewUrl);
       setGeneratedSite(`${site.status}: ${site.deployUrl} · ${site.brief}`);
     } catch {
+      setPreviewUrl('');
       setGeneratedSite('Site generation API unavailable — local preview remains active.');
     }
   }
@@ -114,23 +117,23 @@ function App() {
       <div className="orb orb-a" />
       <div className="orb orb-b" />
       <header className="nav">
-        <a className="brand" href="#top" aria-label="SiteDrop AI home"><span>S</span>SiteDrop AI</a>
+        <a className="brand" href="#top" aria-label="ClientForge AI home"><span>F</span>ClientForge AI</a>
         <nav>
           <a href="#builder">Builder</a><a href="#leads">Leads</a><a href="#invoice">Get paid</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a>
         </nav>
-        <a className="nav-cta" href="#pricing">Launch agency <ArrowRight size={16} /></a>
+        <a className="nav-cta" href="#pricing">Forge revenue <ArrowRight size={16} /></a>
       </header>
 
       <main id="top">
         <section className="hero section">
           <div className="hero-copy">
-            <p className="eyebrow"><Sparkles size={16}/> Turn AI into income</p>
-            <h1>Build websites. Find clients. Get paid.</h1>
-            <p className="lede">A sharper, fully-functional SiteDrop AI experience: generate local-business sites, find businesses without websites, package retainers, and invoice clients from one cinematic agency cockpit.</p>
+            <p className="eyebrow"><Sparkles size={16}/> Turn AI into local revenue</p>
+            <h1>Build websites. Find local customers. Get paid.</h1>
+            <p className="lede">ClientForge AI is a revenue engine for solo agencies: find businesses without websites, generate a premium client preview with an LLM-backed builder, package retainers, and invoice from one cinematic cockpit.</p>
             <p className="backend-pill">{backendStatus}</p>
             <div className="hero-actions">
               <a className="button primary" href="#leads">Start making money <ArrowRight size={18}/></a>
-              <a className="button ghost" href="#builder"><Play size={18}/> Watch the 90s demo</a>
+              <a className="button ghost" href="#builder"><Play size={18}/> Generate a site preview</a>
             </div>
             <div className="claim-strip">{scrapedSource.claims.slice(0, 6).map((claim) => <span key={claim}>{claim}</span>)}</div>
           </div>
@@ -154,13 +157,13 @@ function App() {
             <h2>Build and launch in minutes — then keep improving with plain English.</h2>
             <p>Type what you want, watch it come alive, then change anything: colors, photos, words, page structure, invoice terms, and client approval status.</p>
           </div>
-          <div className="steps">{scrapedSource.workflow.map(([num, title, body]) => <article key={num}><span>{num}</span><h3>{title}</h3><p>{body}</p></article>)}<article className="service-card"><span>API</span><h3>Backend site generation</h3><p>{generatedSite}</p><button onClick={buildClientSite}>Generate client site</button></article></div>
+          <div className="steps">{scrapedSource.workflow.map(([num, title, body]) => <article key={num}><span>{num}</span><h3>{title}</h3><p>{body}</p></article>)}<article className="service-card"><span>API</span><h3>LLM website generation</h3><p>{generatedSite}</p><button onClick={buildClientSite}>Generate client site</button>{previewUrl && <a className="preview-link" href={previewUrl} target="_blank" rel="noreferrer">Open generated preview</a>}</article></div>
         </section>
 
         <section className="section feature-lab">
           <div className="section-head">
             <p className="eyebrow"><Rocket size={16}/> Features</p>
-            <h2>Everything needed to run a web agency — upgraded into an operating system.</h2>
+            <h2>Everything needed to find, build, pitch, and collect — upgraded into an agency operating system.</h2>
           </div>
           <div className="feature-grid">
             <div className="feature-tabs">{features.map((item) => <button className={item.title === feature.title ? 'active' : ''} key={item.title} onClick={() => setFeature(item)}>{item.title}</button>)}</div>
@@ -177,8 +180,8 @@ function App() {
           <div>
             <p className="eyebrow"><Search size={16}/> Lead Finder</p>
             <h2>Find local customers in seconds.</h2>
-            <p>Search a demo set of local businesses, auto-prioritize businesses without websites, then export a CSV outreach list. This is the missing conversion loop from the original page.</p>
-            <ul className="bullets"><li>200M+ business positioning mirrored from source</li><li>No-website flag and revenue-fit score</li><li>Lead → site → invoice workflow in one screen</li></ul>
+            <p>Search local business opportunities, auto-prioritize companies without websites, then export a CSV outreach list. Add GOOGLE_PLACES_API_KEY when you are ready for live market data.</p>
+            <ul className="bullets"><li>Live Places integration ready</li><li>No-website flag and revenue-fit score</li><li>Lead → site → invoice workflow in one screen</li></ul>
           </div>
           <div className="lead-card">
             <div className="lead-controls">
@@ -215,7 +218,7 @@ function App() {
 
         <section id="faq" className="section faq"><p className="eyebrow">FAQ</p><h2>Questions, answered.</h2>{scrapedSource.faqs.map(([q, a]) => <details key={q} open={q.startsWith('What')}><summary>{q}</summary><p>{a}</p></details>)}</section>
 
-        <section className="section final"><Globe2 size={36}/><h2>A sentence. A website. Today.</h2><p>{copied || 'Cancel anytime · No setup fees · Built for small business web agencies'}</p><a className="button primary" href="#leads">Build your first site</a></section>
+        <section className="section final"><Globe2 size={36}/><h2>A local customer. A website. A paid invoice.</h2><p>{copied || 'Cancel anytime · No setup fees · Built for profitable small-business web agencies'}</p><a className="button primary" href="#leads">Find your first customer</a></section>
       </main>
     </div>
   );

@@ -1,33 +1,24 @@
-# SiteDrop AI — cinematic full-stack rebuild
+# ClientForge AI — revenue-ready full-stack agency OS
 
-A production-ready full-stack rebuild of the public SiteDrop AI landing page, built as a sharper agency operating-system demo with a real Express API behind the React/Vite interface.
+ClientForge AI is a production-oriented React/Express application for launching a local web-agency offer: find businesses without websites, generate a client-ready website preview with an LLM-backed builder, export leads, create invoices, and route buyers into checkout.
 
-## What was scraped from https://sitedrop.ai/
+## Historical source reference
 
-Publicly visible positioning, navigation, section structure, feature labels, demo metrics, pricing, FAQ topics, and testimonial content were captured and transformed into a stronger, functional website experience:
+The public `https://sitedrop.ai/` site was used only as market/positioning reference. The rebuild keeps the useful primitives — AI website generation, preview links, local-business focus, pricing, lead discovery, invoices, and recurring revenue — then turns them into a stronger, money-focused product named ClientForge AI.
 
-- Hero: “Build websites. Get paid.” / “Turn AI into income”
-- Core claims: AI-powered, no-code, custom domains, 5-minute builds, recurring revenue, preview links, built-in hosting, unlimited revisions, client approval
-- Workflow: start with a sentence, customize anything, launch your site
-- Feature set: preview links, custom domains, hosting, revisions, AI design, recurring revenue
-- Lead Finder: local businesses, no-website flags, phone numbers, CSV export concept
-- Invoicing: PDF/send workflow, direct payments, no processor fees
-- Pricing: Starter $25/mo, Pro $50/mo, Business $100/mo
-- FAQ and footer structure
+## What is better now
 
-## Improvements shipped
-
-- Cinematic responsive interface with glass navigation, animated capability marquee, luminous hero, and interactive product panels.
-- Functional feature tabs instead of static marketing blocks.
-- Lead finder connected to `/api/leads`, with local deterministic lead inventory and a clean upgrade path for Google Places.
-- CSV export connected to `/api/export/leads`.
-- Backend site generation connected to `/api/sites/generate`.
-- Backend invoice creation connected to `/api/invoices`.
-- Agency brief generation connected to `/api/brief`.
-- Pricing CTAs connected to `/api/checkout`, with Stripe-ready setup fallback until real Stripe env vars are configured.
-- Revenue calculator for site fees, retainers, clients, annual net, MRR, and break-even economics.
-- Plan recommendation engine and backend service coverage backed by tests.
-- FAQ uses native accessible disclosure elements.
+- Stronger brand: ClientForge AI, positioned around revenue, local customers, and closing paid web-design clients.
+- Real Express backend instead of a static page.
+- LLM-backed website generation at `/api/sites/generate` using an OpenAI-compatible chat endpoint.
+- Deterministic website-generation fallback when no LLM is online, so demos never fail.
+- Generated preview route at `/previews/:token` serving the generated HTML.
+- Lead Finder at `/api/leads` with no-website filtering, revenue-fit scoring, CSV export, and optional Google Places live data.
+- Invoice creation at `/api/invoices` with upfront and recurring revenue math.
+- Agency brief generation at `/api/brief` for outreach/campaign summaries.
+- Stripe-ready checkout at `/api/checkout` with safe setup-mode fallback when Stripe keys are absent.
+- Responsive cinematic UI wired to every backend workflow.
+- Automated tests covering engine logic and backend service behavior.
 
 ## Backend services
 
@@ -37,34 +28,38 @@ The Express backend lives in `server/` and exposes:
 - `GET /api/leads?category=...&city=...&onlyNoWebsite=true`
 - `POST /api/export/leads`
 - `POST /api/sites/generate`
+- `GET /previews/:token`
 - `POST /api/invoices`
 - `POST /api/brief`
 - `POST /api/checkout`
 
-Optional production environment variables:
+## Environment variables
+
+All integrations are optional. Without keys, the product still runs in local/setup mode.
 
 ```bash
 PORT=8787
 CORS_ORIGIN=https://your-domain.com
-GOOGLE_PLACES_API_KEY=...
-STRIPE_SECRET_KEY=...
-STRIPE_STARTER_PRICE_ID=...
-STRIPE_PRO_PRICE_ID=...
-STRIPE_BUSINESS_PRICE_ID=...
-```
 
-Without those keys, the backend still runs in setup/local mode with deterministic demo data and mailto checkout/invoice fallbacks.
+# LLM: any OpenAI-compatible endpoint. Defaults to local Ollama.
+LLM_API_BASE=http://127.0.0.1:11434/v1
+LLM_API_KEY=llm-key-placeholder
+LLM_MODEL=qwen2.5:3b
+LLM_TIMEOUT_MS=25000
+
+# Live local-business data.
+GOOGLE_PLACES_API_KEY=places-key-placeholder
+
+# Live payments.
+STRIPE_SECRET_KEY=stripe-key-placeholder
+STRIPE_STARTER_PRICE_ID=price-starter-placeholder
+STRIPE_PRO_PRICE_ID=price-pro-placeholder
+STRIPE_BUSINESS_PRICE_ID=price-business-placeholder
+PUBLIC_SUCCESS_URL=https://your-domain.com/success
+PUBLIC_CANCEL_URL=https://your-domain.com/#pricing
+```
 
 ## Run locally
-
-Frontend dev server only:
-
-```bash
-npm install
-npm run dev
-```
-
-Full-stack API/static server after building:
 
 ```bash
 npm install
@@ -72,10 +67,11 @@ npm run build
 npm start
 ```
 
-Development API server:
+Development mode:
 
 ```bash
 npm run dev:api
+npm run dev
 ```
 
 Vite proxies `/api` to `http://127.0.0.1:8787` in development.
@@ -87,11 +83,12 @@ npm test
 npm run build
 ```
 
-API smoke example:
+API smoke examples:
 
 ```bash
 curl http://127.0.0.1:8787/api/health
 curl 'http://127.0.0.1:8787/api/leads?category=Dentists&city=Austin&onlyNoWebsite=true'
+curl -X POST http://127.0.0.1:8787/api/sites/generate   -H 'Content-Type: application/json'   -d '{"businessName":"Bluebonnet Dental","industry":"Dentists","city":"Austin","tone":"premium"}'
 ```
 
 ## Stack
